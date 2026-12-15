@@ -1,5 +1,5 @@
-/* noel-deco : guirlandes et traîneau du père Noël par-dessus un tableau de bord Home Assistant.
-   Les clics passent au travers. Guirlandes du 1er décembre au 6 janvier, traîneau jusqu'au 25 décembre. */
+/* noel-deco : guirlandes et père Noël (traîneau et rennes) par-dessus un tableau de bord Home Assistant.
+   Les clics passent au travers. Guirlandes du 1er décembre au 6 janvier, père Noël jusqu'au 25 décembre. */
 // Les images sont lues à côté de ce fichier
 const BASE = new URL('./', import.meta.url).href;
 
@@ -34,7 +34,7 @@ class NoelDeco extends HTMLElement {
         const minutes = Math.max(1, Number(config.minutes) || 5);
         this._boucle = setInterval(() => this._passer(t.src), minutes * 60 * 1000);
       };
-      t.src = BASE + 'traineau.webp';
+      t.src = BASE + 'pere-noel.webp';
     }
   }
 
@@ -57,7 +57,7 @@ class NoelDeco extends HTMLElement {
     const l = window.innerWidth - x, h = window.innerHeight - y;
     const g = Math.round(Math.min(h * 0.09, l * 0.056));
     this._fond.style.cssText += `;left:${x}px;top:${y}px;width:${l}px;height:${h}px`;
-    this._haut.style.cssText = `position:absolute;left:0;top:${-Math.round(g * 0.18)}px;width:100%;height:${g}px;` +
+    this._haut.style.cssText = `position:absolute;left:0;top:${-Math.round(g * 0.32)}px;width:100%;height:${g}px;` +
       `background:url(${BASE}guirlande_haut.webp) center top/auto ${g}px repeat-x`;
     const hc = Math.round(g * 5), lc = hc / 5;
     const cote = `position:absolute;top:0;height:${hc}px;width:${lc}px;`;
@@ -68,30 +68,52 @@ class NoelDeco extends HTMLElement {
   _passer(src) {
     if (!this._fond || document.hidden) return;
     const l = this._fond.clientWidth, h = this._fond.clientHeight;
-    const large = Math.round(l * 0.34), duree = 11000;
-    const t = new Image();
-    t.src = src;
-    t.style.cssText = `position:absolute;left:0;top:${Math.round(h * 0.16)}px;width:${large}px`;
-    this._fond.appendChild(t);
-    t.animate([
-      { transform: `translate(${-large}px, 40px) rotate(-3deg)` },
-      { transform: `translate(${l / 2 - large / 2}px, -20px) rotate(0deg)`, offset: 0.5 },
-      { transform: `translate(${l}px, 20px) rotate(3deg)` },
-    ], { duration: duree, easing: 'linear', fill: 'both' }).onfinish = () => { clearInterval(etoiles); t.remove(); };
-    const etoiles = setInterval(() => {
-      if (!this._fond) return clearInterval(etoiles);
-      const r = t.getBoundingClientRect(), o = this._fond.getBoundingClientRect();
-      const e = document.createElement('i');
-      const s = 3 + Math.random() * 5;
-      e.style.cssText = `position:absolute;width:${s}px;height:${s}px;border-radius:50%;background:#ffe7a8;box-shadow:0 0 ${s * 2}px #ffc55c;` +
-        `left:${r.left - o.left + Math.random() * 20}px;top:${r.top - o.top + r.height * (0.45 + Math.random() * 0.4)}px`;
-      this._fond.appendChild(e);
-      e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(30px) scale(.3)' }], { duration: 1400 }).onfinish = () => e.remove();
-    }, 80);
+    const large = Math.round(Math.min(l * 0.68, 1050)), duree = 13000;
+    const img = new Image();
+    img.onload = () => {
+      if (!this._fond) return;
+      const haut = large * img.height / img.width, marge = haut * 0.05, d = Math.min(2, window.devicePixelRatio || 1);
+      const t = document.createElement('canvas'), c = t.getContext('2d');
+      t.width = Math.round(large * d); t.height = Math.round((haut + marge * 2) * d);
+      t.style.cssText = `position:absolute;left:0;top:${Math.round(h * 0.16)}px;width:${large}px;height:${haut + marge * 2}px`;
+      this._fond.appendChild(t);
+      let fini = false;
+      // Comme sur dezero.fr : les rennes montent et descendent l'un après l'autre
+      const onde = ms => {
+        if (fini || !this._fond) return;
+        c.setTransform(d, 0, 0, d, 0, 0);
+        c.clearRect(0, 0, large, haut + marge * 2);
+        const n = 90, sw = img.width / n, dw = large / n;
+        for (let i = 0; i < n; i++) {
+          const p = i / n, dy = Math.sin(ms / 1000 * 5.5 - p * 13) * haut * 0.035 * Math.min(1, Math.max(0, (p - 0.2) * 3));
+          c.drawImage(img, i * sw, 0, Math.min(sw + 1, img.width - i * sw), img.height, i * dw, marge + dy, dw + 0.7, haut);
+        }
+        requestAnimationFrame(onde);
+      };
+      requestAnimationFrame(onde);
+      const etoiles = setInterval(() => {
+        if (!this._fond) return clearInterval(etoiles);
+        const r = t.getBoundingClientRect(), o = this._fond.getBoundingClientRect();
+        for (let i = 0; i < 2; i++) {
+          const e = document.createElement('i');
+          const s = 3 + Math.random() * 6;
+          e.style.cssText = `position:absolute;width:${s}px;height:${s}px;border-radius:50%;background:#ffe7a8;box-shadow:0 0 ${s * 2}px #ffc55c;` +
+            `left:${r.left - o.left + r.width * (0.02 + Math.random() * 0.22)}px;top:${r.top - o.top + r.height * (0.78 + Math.random() * 0.18)}px`;
+          this._fond.appendChild(e);
+          e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-60px, 30px) scale(.3)' }], { duration: 1600 }).onfinish = () => e.remove();
+        }
+      }, 70);
+      t.animate([
+        { transform: `translate(${-large}px, 40px) rotate(-3deg)` },
+        { transform: `translate(${l / 2 - large / 2}px, -20px) rotate(0deg)`, offset: 0.5 },
+        { transform: `translate(${l}px, -40px) rotate(2deg)` },
+      ], { duration: duree, easing: 'linear', fill: 'both' }).onfinish = () => { fini = true; clearInterval(etoiles); t.remove(); };
+    };
+    img.src = src;
   }
 }
 if (!customElements.get('noel-deco')) {
   customElements.define('noel-deco', NoelDeco);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: 'noel-deco', name: 'Décor de Noël', description: 'Guirlandes et traîneau du père Noël' });
+  window.customCards.push({ type: 'noel-deco', name: 'Décor de Noël', description: 'Guirlandes et père Noël en traîneau' });
 }
